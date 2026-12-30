@@ -21,7 +21,7 @@ public class BirdLens:MonoBehaviour {
  SpriteRenderer[] scene=new SpriteRenderer[0];
  List<Component> subjects=new List<Component>();
  public static void Boot(object camera){
- try{Debug.Log("[BirdLens 0.7] Camera ready");var v=(Cam)camera; if(!v.GetComponent<BirdLens>()) v.gameObject.AddComponent<BirdLens>().c=v;}
+ try{Debug.Log("[BirdLens 0.8] Camera ready");var v=(Cam)camera; if(!v.GetComponent<BirdLens>()) v.gameObject.AddComponent<BirdLens>().c=v;}
  catch(Exception e){Debug.LogException(e);}
  }
  public static bool AutoSave(object model){
@@ -44,8 +44,8 @@ public class BirdLens:MonoBehaviour {
  bool collectDrops;
  float pickupAt;
  void SetBeauty(bool value){
- strict=value;next=0;Sync(beautySwitch,strict);Sync(fastSwitch,!strict);
- Debug.Log("[BirdLens 0.7] Beauty "+strict);
+ strict=value;SaveSettings();next=0;Sync(beautySwitch,strict);Sync(fastSwitch,!strict);
+ Debug.Log("[BirdLens 0.8] Beauty "+strict);
  }
  static bool CanPick(string id,bool mapUnlock,bool gift){
  if(mapUnlock||gift||String.IsNullOrWhiteSpace(id))return false;
@@ -62,7 +62,7 @@ public class BirdLens:MonoBehaviour {
  if(config==null||String.IsNullOrEmpty(config.Id))continue;
  var key=config.GetNameKey();
  var name=!String.IsNullOrEmpty(key)&&c.localizationModel.HasLocalization(key)?c.localizationModel.GetLocalization(key):"";
- Debug.Log("[BirdLens 0.7] Drop config "+config.Id+" "+name);
+ Debug.Log("[BirdLens 0.8] Drop config "+config.Id+" "+name);
  }
  }
  void Pickup(BirdAreaManager area,float now){
@@ -75,7 +75,7 @@ public class BirdLens:MonoBehaviour {
  if(!CanPick(id,item.IsMapUnlockItem,item.GetComponent<GiftPhotoDropItemController>()!=null))continue;
  // Never trigger the game's radius-based chain pickup: it could include excluded items.
  item.Collect(0f,false,true,false);
- Debug.Log("[BirdLens 0.7] Picked "+id);
+ Debug.Log("[BirdLens 0.8] Picked "+id);
  dropCount++;if(++count>=8)break;
  }
  if(count>0){pickupAt=now+.20f;next=Mathf.Max(next,now+.045f);}
@@ -123,7 +123,36 @@ public class BirdLens:MonoBehaviour {
  Move((RectTransform)s.transform,x,y,56,30);s.gameObject.SetActive(true);return s;
  }
  void Sync(SliderOnOffComponent s,bool value){if(s&&s.gameObject.activeInHierarchy&&s.IsOn()!=value)s.SetState(value,false);}
- void SetAuto(bool value){Debug.Log("[BirdLens 0.7] Auto: "+value);run=value;refresh=check=0;reason=run?"等待目标":"已暂停";Sync(quick,run);Sync(master,run);}
+ static string SettingsFile(){
+ return System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"BirdLens","settings-v1.txt");
+ }
+ void Awake(){
+ try{LoadSettings(SettingsFile());}
+ catch(Exception e){Debug.LogWarning("[BirdLens 0.8] Settings read failed: "+e.Message);}
+ }
+ void LoadSettings(string path){
+ if(!System.IO.File.Exists(path))return;
+ var fields=System.IO.File.ReadAllText(path).Trim().Split(new char[]{','});
+ int[] v=new int[8];
+ if(fields.Length!=v.Length)return;
+ for(int i=0;i<v.Length;i++)if(!int.TryParse(fields[i],out v[i])||v[i]<0||(i<4&&v[i]>1))return;
+ if(v[4]>20||v[4]%5!=0||(v[5]!=56&&v[5]!=68&&v[5]!=78)||v[6]>=times.Length||v[7]>=levels.Length)return;
+ run=v[0]==1;collectDrops=v[1]==1;strict=v[2]==1;showFrame=v[3]==1;
+ limit=v[4];fill=v[5];timeIndex=v[6];dimIndex=v[7];
+ }
+ void SaveSettings(){
+ try{WriteSettings(SettingsFile());}
+ catch(Exception e){Debug.LogWarning("[BirdLens 0.8] Settings write failed: "+e.Message);}
+ }
+ void WriteSettings(string path){
+ System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path));
+ string tmp=path+".tmp";
+ string data=String.Join(",",new int[]{run?1:0,collectDrops?1:0,strict?1:0,showFrame?1:0,limit,fill,timeIndex,dimIndex});
+ System.IO.File.WriteAllText(tmp,data);
+ if(System.IO.File.Exists(path))System.IO.File.Replace(tmp,path,null);
+ else System.IO.File.Move(tmp,path);
+ }
+ void SetAuto(bool value){Debug.Log("[BirdLens 0.8] Auto: "+value);run=value;SaveSettings();refresh=check=0;reason=run?"等待目标":"已暂停";Sync(quick,run);Sync(master,run);}
  void Toggle(){SetAuto(!run);}
  void PositionRows(){
  for(int i=0;i<menuRows.Length;i++){
@@ -144,7 +173,7 @@ public class BirdLens:MonoBehaviour {
  if(y+h>prev+.1f)Debug.LogWarning("[BirdLens] overlap "+r.name);
  prev=y-h;report+=" "+r.name+" "+y+"/"+r.rect.height;
  }
- Debug.Log("[BirdLens 0.7] Rows:"+report);checkedMenu=true;
+ Debug.Log("[BirdLens 0.8] Rows:"+report);checkedMenu=true;
  }
  void SetupUI(){
  menu=MenuUIViewController.Instance;settings=menu.settingPanel;paper=settings.panel.transform;
@@ -186,13 +215,13 @@ public class BirdLens:MonoBehaviour {
  beautySwitch=Switch(options,158,87,SetBeauty);
  modeHint=Type(options,"",58,58,292,24,14,false);
  Type(options,"美照遮挡上限",12,23,200,32,17,false);
- limitText=SmallButton(options,"10%",146,23,84,delegate{limit=limit==20?0:limit+5;});
+ limitText=SmallButton(options,"10%",146,23,84,delegate{limit=limit==20?0:limit+5;SaveSettings();});
  Type(options,"主体占比",12,-17,200,32,17,false);
- percent=SmallButton(options,"68%",146,-17,84,delegate{fill=fill==68?78:fill==78?56:68;});
+ percent=SmallButton(options,"68%",146,-17,84,delegate{fill=fill==68?78:fill==78?56:68;SaveSettings();});
  Type(options,"自动收集掉落物",12,-58,200,32,18,false);
- dropSwitch=Switch(options,158,-58,delegate(bool v){collectDrops=v;pickupAt=0;Debug.Log("[BirdLens 0.7] Auto pickup "+v);});
+ dropSwitch=Switch(options,158,-58,delegate(bool v){collectDrops=v;SaveSettings();pickupAt=0;Debug.Log("[BirdLens 0.8] Auto pickup "+v);});
  Type(options,"显示取景提示",12,-97,200,32,18,false);
- hints=Switch(options,158,-97,delegate(bool v){showFrame=v;});
+ hints=Switch(options,158,-97,delegate(bool v){showFrame=v;SaveSettings();});
  Pixel(options,50,-122,278,1,new Color32(191,153,119,160));
  progress=Type(options,"",58,-144,292,26,15,false);
  details=Type(options,"",58,-170,292,25,14,false);
@@ -203,12 +232,12 @@ public class BirdLens:MonoBehaviour {
  SmallButton(album,"下一页",151,-170,78,delegate{page++;});
  counter=Type(album,"",51,-170,114,30,15,true);
  SetupEffectPage(tab);Page(false);MakeFlash();MakeBadge();
- Debug.Log("[BirdLens 0.7] Native menu ready: "+paper.name+" / "+sample.font.name+" / "+example.name);
+ Debug.Log("[BirdLens 0.8] Native menu ready: "+paper.name+" / "+sample.font.name+" / "+example.name);
  }
  TextMeshProUGUI counter;
  void Page(bool showList){
  effects.gameObject.SetActive(false);tab3.transform.parent.GetComponent<Image>().enabled=false;
- if(open)Debug.Log("[BirdLens 0.7] Tab "+(showList?"Album":"Options"));second=showList;options.gameObject.SetActive(!second);album.gameObject.SetActive(second);
+ if(open)Debug.Log("[BirdLens 0.8] Tab "+(showList?"Album":"Options"));second=showList;options.gameObject.SetActive(!second);album.gameObject.SetActive(second);
  tab1.transform.parent.GetComponent<Image>().enabled=!second;
  tab2.transform.parent.GetComponent<Image>().enabled=second;
  }
@@ -221,7 +250,7 @@ public class BirdLens:MonoBehaviour {
  saved.Add(child.gameObject);child.gameObject.SetActive(false);
  }
  open=true;book.gameObject.SetActive(true);Page(false);refresh=0;
- Debug.Log("[BirdLens 0.7] Settings open");
+ Debug.Log("[BirdLens 0.8] Settings open");
  }
  void RestorePage(){
  book.gameObject.SetActive(false);open=false;
@@ -261,9 +290,9 @@ public class BirdLens:MonoBehaviour {
  hit.color=Color.clear;hit.raycastTarget=true;trigger.interactable=true;
  effects=Place(book,"Viewfinder",0,0,0,0);
  Type(effects,"提示时长",12,164,200,32,18,false);
- durationLabel=SmallButton(effects,"2 秒",146,164,84,delegate{timeIndex=(timeIndex+1)%times.Length;Preview();});
+ durationLabel=SmallButton(effects,"2 秒",146,164,84,delegate{timeIndex=(timeIndex+1)%times.Length;SaveSettings();Preview();});
  Type(effects,"框外暗度",12,111,200,32,18,false);
- dimLabel=SmallButton(effects,"45%",146,111,84,delegate{dimIndex=(dimIndex+1)%levels.Length;Preview();});
+ dimLabel=SmallButton(effects,"45%",146,111,84,delegate{dimIndex=(dimIndex+1)%levels.Length;SaveSettings();Preview();});
  Type(effects,"点击数值切换，选 0% 只显示框线",58,72,292,25,14,false);
  Pixel(effects,50,42,278,1,new Color32(191,153,119,160));
  SmallButton(effects,"预览效果",50,-3,112,Preview);
@@ -280,7 +309,7 @@ public class BirdLens:MonoBehaviour {
  Rect r=Window();if(r.width<30||r.height<30||!c.BL_birdAreaManager.BL_birdArea||c.BL_birdAreaManager.IsBirdAreaRunBack())return;
  var size=new Vector2(Mathf.Min(.48f*r.width,.74f*r.height),.52f*r.height);
  Mark(new Rect(r.center-size*.5f,size),true);
- Debug.Log("[BirdLens 0.7] Preview "+times[timeIndex]+"s "+levels[dimIndex]+"%");
+ Debug.Log("[BirdLens 0.8] Preview "+times[timeIndex]+"s "+levels[dimIndex]+"%");
  }
  void MakeFlash(){
  var root=new GameObject("BirdLens shutter",typeof(RectTransform),typeof(Canvas));
@@ -377,7 +406,19 @@ public class BirdLens:MonoBehaviour {
  }
 
 
- string K(string id,string action){return id+"|"+action;}
+ static string K(string id,string action){return id+"|"+action;}
+ // The album has already normalized its behavior IDs. Convert raw camera actions once,
+ // just as PlayerModel.BuildCloseUpPhotoMapKey does. Keep the raw ID for camera locks.
+ static readonly Dictionary<string,string> albumActions=new Dictionary<string,string>();
+ static string TargetKey(string id,string action){
+ if(String.IsNullOrEmpty(action))return null;
+ string albumAction;
+ if(!albumActions.TryGetValue(action,out albumAction)){
+ albumAction=Assets.Scripts.Module.Bird.BirdGenerateManager.NormalizeBehaviorActionName(action);
+ albumActions[action]=albumAction;
+ }
+ return K(id,albumAction);
+ }
  void Album(){
  rows.Clear();names.Clear();missing.Clear();
  foreach(var b in c.birdModel.GetAllBirdConfigList()){
@@ -404,7 +445,7 @@ public class BirdLens:MonoBehaviour {
  if(key!=null&&!c.BL_isTakingPhoto){
  if(pending==this)pending=null;
  bool ok=c.playerModel.HasBirdCloseUpPhoto(key,act);
- if(ok){shots++;missing.Remove(K(key,act));refresh=Mathf.Min(refresh,Time.unscaledTime+.5f);Debug.Log("[BirdLens 0.7] Saved "+key+" / "+act);}
+ if(ok){shots++;missing.Remove(TargetKey(key,act));refresh=Mathf.Min(refresh,Time.unscaledTime+.5f);Debug.Log("[BirdLens 0.8] Saved "+key+" / "+act);}
  last=(ok?"已收录 ":"未保存 ")+(names.ContainsKey(key)?names[key]:key)+" / "+act;
  key=null;next=Time.unscaledTime+(ok?(strict?.45f:.12f):8f);
  }
@@ -429,7 +470,7 @@ public class BirdLens:MonoBehaviour {
  for(int k=0;k<subjects.Count;k++){
  var obj=subjects[(cursor+k)%subjects.Count];if(!obj||!obj.gameObject.activeInHierarchy)continue;
  Target t=obj is Collider2D?c.CreateCloseUpTargetInfo((Collider2D)obj):obj is BroodPhotoTarget?c.CreateCloseUpTargetInfo((BroodPhotoTarget)obj):c.CreateCloseUpTargetInfo((BirdAbstractViewController)obj);
- if(t==null||t.isOnlineVisitorBird||!Visible(t.renderer)||!missing.Contains(K(t.BirdId,t.actionId)))continue;
+ if(t==null||t.isOnlineVisitorBird||!Visible(t.renderer)||!missing.Contains(TargetKey(t.BirdId,t.actionId)))continue;
  if(TryPhoto(t,window)){cursor=(cursor+k+1)%subjects.Count;return;}
  }
  }
