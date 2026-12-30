@@ -1,32 +1,38 @@
-# BirdLens · 观鸟笔记自动特写 0.8
+# BirdLens · 观鸟笔记自动特写 0.8.1
 
-[下载 BirdLens-0.8.zip](https://github.com/notwasabi/BirdLens/releases/download/v0.8/BirdLens-0.8.zip) · [全部版本](https://github.com/notwasabi/BirdLens/releases) · [模组源码](src/BirdLens.cs) · [安装器源码](src/Setup.cs)
+[下载 BirdLens-0.8.1.zip](https://github.com/notwasabi/BirdLens/releases/download/v0.8.1/BirdLens-0.8.1.zip) · [全部版本](https://github.com/notwasabi/BirdLens/releases) · [模组源码](src/BirdLens.cs) · [安装器源码](src/Setup.cs) · [升级测试](src/Test-Installer.ps1)
 
-请在 Releases 的 Assets 中下载 BirdLens-0.8.zip。GitHub 生成的 Source code 压缩包只包含源码和文档。旧版还原工具见 [0.7 安装包](https://github.com/notwasabi/BirdLens/raw/94385b21ca79ccfaaa6e6b8c4f07a783048a1187/BirdLens-0.7.zip)。
+请在 Releases 的 Assets 中下载 BirdLens-0.8.1.zip。GitHub 生成的 Source code 压缩包只包含源码和文档。
 
-SHA-256  9D10F2ADC8B6DA6F07EA42AD05C1043DE32EB96A94AF20456D3E8C56FAE07568
+SHA-256  A2D2FAABD0E823A0B810472DC1395E35C4D5B2841B6DD22EB6069D158F90BD04
 
-适用于 Steam 版《观鸟笔记》Official-1.6.1。安装和还原支持不同盘符、自定义 Steam 游戏库和中文目录。从旧版升级时，先退出游戏，用旧版的 Restore.cmd 还原，再安装新版。
+适用于 Steam 版《观鸟笔记》Official-1.6.1。安装和还原支持不同盘符、自定义 Steam 游戏库和中文目录。从 0.6.1、0.7 或 0.8 升级时，完全退出游戏，将 0.8.1 解压至独立文件夹，直接运行新版 Install.cmd。无需先还原，已有设置会保留。
+
+## 0.8.1 安装器修复
+
+- 遇到旧版提示 Existing mod files. Check backup. 时，直接运行新版 Install.cmd。如果 Steam 已还原原版，安装器会先备份残留文件，再重新安装。无需手动删除游戏文件。
+- 重复安装时会检查现有文件。同版完整则提示已安装，插件或校验文件损坏、丢失时会自动修复。升级、清理残留和还原时替换的旧文件保留在游戏目录下的 BirdLens-Backups 子目录，按时间分开存放。
+- 仅支持已验证的原版或已识别的 BirdLens 补丁。游戏主程序集仍带补丁但原版备份损坏或丢失时，请先通过 Steam 验证游戏文件完整性，再运行新版 Install.cmd。如果还装有其他模组，验证前请先备份。
 
 0.8 修复了滩涂和水鸟进食等动作的漏拍。模组按游戏图鉴的动作分类匹配缺项，无需玩家放置食物。沙蚕、岩壁进食和育雏喂食等独立动作仍按游戏原有分类记录。
 
 ## 自动保存设置
 
-首次使用 0.8 时自动拍照和自动收集默认关闭。更改开关或数值后立即保存，重启后恢复自动拍照、自动收集、拍摄模式、取景提示、遮挡上限、主体占比、提示时长和框外暗度。已开启的功能会在进入自己的鸟区后自动继续。本次拍摄和拾取计数随重启清零。
+没有保存过设置时自动拍照和自动收集默认关闭。更改开关或数值后立即保存，重启后恢复自动拍照、自动收集、拍摄模式、取景提示、遮挡上限、主体占比、提示时长和框外暗度。已开启的功能会在进入自己的鸟区后自动继续。本次拍摄和拾取计数随重启清零。
 
 同一 Windows 用户的不同存档共用本机配置。要恢复默认设置，退出游戏后删除 %LOCALAPPDATA%\BirdLens\settings-v1.txt。还原模组会保留这份配置。
 
 ## 安装与还原
 
 1. 完全退出游戏。解压整个压缩包到普通文件夹，保留同目录全部文件，双击 Install.cmd。看到 Installed 即为成功。
-2. 从 Steam 正常启动，解锁游戏自带拍照功能后进入自己的鸟区。自动拍摄默认关闭。
+2. 从 Steam 正常启动，解锁游戏自带拍照功能后进入自己的鸟区。首次使用时自动拍摄默认关闭。
 3. 退出游戏后双击 Restore.cmd 可还原原版。卸载不删除已收入图鉴的照片。
 
 双击 FindGame.cmd 可只读检查路径。安装和还原会从 Steam 注册表、游戏库配置及游戏清单查找游戏。找不到或发现多个目录时，会弹窗选择 Birdwatching Notebook.exe。也可把游戏主程序或安装文件夹拖放到 Install.cmd 或 Restore.cmd 上指定路径。取消选择不会修改文件。
 
 安装器会修改 Assembly-CSharp.dll，在旁边保留 .birdlens.original 备份和 .birdlens.sha256 校验文件，并添加 BirdLens.dll。无需额外加载器。请保留解压目录以便还原。原版 SHA-256 为 5ECA629AF8BF5EFE7B0CC082AB91839B28C327FEBD19A6AE491FA2F190D01A98。
 
-如果报 Wrong game version or already patched，请勿重复安装或覆盖其他 Mod。建议更新游戏前先还原。若 Steam 已更新游戏，还原程序会拒绝覆盖新版，可通过 Steam 验证文件完整性。不要将旧版备份覆盖至新版游戏。
+如果提示版本不兼容或有未知修改，请先确认游戏版本和其他模组。建议更新游戏前先还原。若 Steam 已更新游戏，还原程序会拒绝覆盖新版，可通过 Steam 验证文件完整性。不要将旧版备份覆盖至新版游戏。
 
 ## 操作
 
@@ -64,11 +70,3 @@ SHA-256  9D10F2ADC8B6DA6F07EA42AD05C1043DE32EB96A94AF20456D3E8C56FAE07568
 已完成编译、程序集引用检查、取景边界测试和游戏文件副本上的安装还原测试。此前版本已在本机 Official-1.6.1 通过 Steam 启动，日志确认存档、相机和面板加载成功。已修复 0.1 的场景加载闪退，全部原版字段保持不变。已验证 F9 打开面板、模式切换及实际拾取羽毛、便便和黄色星星。若界面或游戏异常，请退出并运行 Restore.cmd。
 
 附 BirdLens.cs、Setup.cs 和 Mono.Cecil 的许可证。开发者可用 Setup.exe ref "游戏 Managed 路径" "临时目录\Assembly-CSharp.dll" 生成编译引用，配合游戏自带的 UnityEngine 模块编译 BirdLens.cs。不要把临时引用直接放进游戏。
-
-
-
-
-
-
-
-

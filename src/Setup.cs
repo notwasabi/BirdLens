@@ -102,9 +102,89 @@ class Setup {
  if(matches.Length>0)picker.InitialDirectory=Directory.GetParent(matches[0]).Parent.FullName;
  if(picker.ShowDialog()!=System.Windows.Forms.DialogResult.OK)return null;
  var dir=GameFolder(picker.FileName);
- if(dir==null)throw new Exception("Invalid game folder. No changes made.");
+ if(dir==null)throw new Exception("游戏目录无效，未修改文件。");
  return dir;
  }}
+ // Known output of the 0.6.1, 0.7 and 0.8 patchers on Official-1.6.1.
+ const string patched="E9CA682FD92DFE4C2C873DFD53E4C4C0B16709DD88190ABF98351DF1F1B2A958";
+ static void Apply(string dir,bool restore){
+  string file=Path.Combine(dir,"Assembly-CSharp.dll"),backup=file+".birdlens.original";
+  string stamp=file+".birdlens.sha256",plugin=Path.Combine(dir,"BirdLens.dll");
+  string current=Hash(file);
+  bool clean=current==hash;
+  if(!clean && current!=patched)
+   throw new Exception("游戏版本不兼容或有未知修改。未覆盖任何文件。请确认游戏为 Official-1.6.1，并检查其他模组。");
+  if(!clean && (!File.Exists(backup)||Hash(backup)!=hash))
+   throw new Exception("缺少有效的原版备份。请先在 Steam 验证游戏文件完整性，再运行 Install.cmd。");
+  if(String.Equals(Path.GetFullPath(plugin),Path.GetFullPath("BirdLens.dll"),StringComparison.OrdinalIgnoreCase))
+   throw new Exception("请将安装包解压到游戏目录以外的文件夹，再运行安装器。");
+  string[] paths={backup,stamp,plugin,file};
+  foreach(string path in paths){
+   if(Directory.Exists(path)||(File.Exists(path)&&(File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0))
+    throw new Exception("检测到同名目录或链接，已停止。请检查 "+path);
+  }
+  bool leftovers=paths.Take(3).Any(File.Exists);
+  if(restore&&clean&&!leftovers){Console.WriteLine("已是原版。Restored.");return;}
+  if(!restore&&!clean&&File.Exists(plugin)&&Hash(plugin)==Hash("BirdLens.dll")
+     &&File.Exists(stamp)&&File.ReadAllText(stamp)==patched){
+   Console.WriteLine("已安装 BirdLens 0.8.1，文件校验正常，无需重复安装。Installed.");return;
+  }
+  string root=Directory.GetParent(dir).Parent.FullName;
+  string stage=Path.Combine(root,"BirdLens-Backups",DateTime.Now.ToString("yyyyMMdd-HHmmss")+"-"+Guid.NewGuid().ToString("N").Substring(0,8));
+  Directory.CreateDirectory(stage);
+  string[] next=paths.Select(p=>Path.Combine(stage,Path.GetFileName(p)+".new")).ToArray();
+  string[] old=paths.Select(p=>Path.Combine(stage,Path.GetFileName(p)+".bak")).ToArray();
+  var changed=new Stack<int>();
+  bool keep=leftovers;
+  try{
+   if(!restore){
+    File.Copy(clean?file:backup,next[0]);
+    if(Hash(next[0])!=hash)throw new Exception("原版备份校验失败。");
+    Build(clean?file:backup,next[3],false);
+    if(Hash(next[3])!=patched)throw new Exception("生成的游戏补丁校验失败，请重新解压官方发布包。");
+    File.WriteAllText(next[1],patched);
+    File.Copy("BirdLens.dll",next[2]);
+    if(Hash(next[2])!=Hash("BirdLens.dll"))throw new Exception("模组复制失败。");
+   }else if(!clean){
+    File.Copy(backup,next[3]);
+    if(Hash(next[3])!=hash)throw new Exception("还原校验失败。");
+   }
+   if(Hash(file)!=current)throw new Exception("游戏文件发生变化，已取消。");
+   // Install the camera hook last. On restore remove it before the plugin.
+   foreach(int i in (restore?new[]{3,2,1,0}:new[]{0,1,2,3})){
+    if(i==3 && clean==restore)continue;
+    if(File.Exists(next[i])){
+     if(File.Exists(paths[i]))File.Replace(next[i],paths[i],old[i]);
+     else File.Move(next[i],paths[i]);
+    }else if(File.Exists(paths[i]))File.Move(paths[i],old[i]);
+    else continue;
+    changed.Push(i);
+   }
+   if(Hash(file)!=(restore?hash:patched))throw new Exception("安装后校验失败。");
+  }catch{
+   bool failed=false;
+   while(changed.Count>0){
+    int i=changed.Pop();
+    try{
+     if(File.Exists(old[i])){
+      if(File.Exists(paths[i]))File.Replace(old[i],paths[i],null);
+      else File.Move(old[i],paths[i]);
+     }else File.Delete(paths[i]);
+    }catch(Exception err){failed=true;Console.Error.WriteLine(err.Message);}
+   }
+   if(failed){keep=true;Console.Error.WriteLine("回滚不完整，请保留 "+stage+" 并使用 Steam 验证游戏文件。");}
+   throw;
+  }finally{
+   try{
+    foreach(string p in next)if(File.Exists(p))File.Delete(p);
+    if(!keep&&File.Exists(old[3])&&Hash(old[3])==hash)File.Delete(old[3]);
+    if(!Directory.EnumerateFileSystemEntries(stage).Any())Directory.Delete(stage);
+    else Console.WriteLine("已保留备份："+stage);
+   }catch(Exception e){Console.Error.WriteLine("请检查备份目录 "+stage+" "+e.Message);}
+  }
+  if(restore)Console.WriteLine("已还原原版。Restored.");
+  else Console.WriteLine((clean?(leftovers?"已备份残留并重新安装。":"安装完成。"):"已升级或修复。")+" BirdLens 0.8.1 Installed. F8 自动拍照 / F9 模组设置");
+ }
  [STAThread]
  static int Main(string[] args){
  try{
@@ -114,7 +194,7 @@ class Setup {
  string dir=null;
  if(args.Length>1){
  dir=action=="ref"?Path.GetFullPath(args[1]):GameFolder(args[1]);
- if(dir==null)throw new Exception("Invalid game folder. No changes made.");
+ if(dir==null)throw new Exception("游戏目录无效，未修改文件。");
  }else{
  var dirs=Detect();
  foreach(string match in dirs)Console.WriteLine("Found: "+match);
@@ -124,28 +204,18 @@ class Setup {
  }
  Console.WriteLine("Target: "+dir);
  if(action=="find")return 0;
- if(action!="ref"&&System.Diagnostics.Process.GetProcessesByName(game).Length>0)throw new Exception("Close the game first.");
- args[0]=action;
+ if(action!="ref"&&System.Diagnostics.Process.GetProcessesByName(game).Length>0)throw new Exception("请先完全退出游戏。");
  Directory.SetCurrentDirectory(AppDomain.CurrentDomain.BaseDirectory);
- string file=Path.Combine(dir,"Assembly-CSharp.dll"), backup=file+".birdlens.original",stamp=file+".birdlens.sha256",plugin=Path.Combine(dir,"BirdLens.dll");
-
- string current=Hash(file);
- if(args[0]=="restore"){
- if(Hash(backup)!=hash || current!=File.ReadAllText(stamp))throw new Exception("Version changed. Use Steam Verify.");
- File.Replace(backup,file,null);File.Delete(stamp);if(File.Exists(plugin)&&Hash(plugin)==Hash("BirdLens.dll"))File.Delete(plugin);
- Console.WriteLine("Restored.");return 0;}
- if(current!=hash)throw new Exception("Wrong game version or already patched.");
- if(args[0]=="ref"){Build(file,args[2],true);return 0;}
- if(args[0]!="install"||File.Exists(backup)||File.Exists(plugin)||File.Exists(stamp))throw new Exception("Existing mod files. Check backup.");
- var tmp=file+".birdlens."+Guid.NewGuid().ToString("N");
- Build(file,tmp,false);
- using(var check=AssemblyDefinition.ReadAssembly(tmp)){if(!check.MainModule.AssemblyReferences.Any(x=>x.Name=="BirdLens"))throw new Exception("Invalid patch");}
- File.Copy("BirdLens.dll",plugin);File.WriteAllText(stamp,Hash(tmp));
- try{File.Replace(tmp,file,backup);}catch{File.Delete(stamp);File.Delete(plugin);throw;}
- Console.WriteLine("Installed. F8 = Auto, F9 = Panel");return 0;
- }catch(Exception e){Console.Error.WriteLine(e);return 1;}
+ if(action=="ref"){
+  string file=Path.Combine(dir,"Assembly-CSharp.dll");
+  if(Hash(file)!=hash)throw new Exception("需要未修改的游戏程序集。");
+  Build(file,args[2],true);return 0;
+ }
+ using(var gate=new System.Threading.Mutex(false,@"Local\BirdLens.Setup.4111370")){
+  try{if(!gate.WaitOne(0))throw new Exception("另一个安装器正在运行。");}
+  catch(System.Threading.AbandonedMutexException){}
+  try{Apply(dir,action=="restore");}finally{gate.ReleaseMutex();}
+ }
+ return 0;
+ }catch(Exception e){Console.Error.WriteLine("操作失败："+e.Message);return 1;}
  }}
-
-
-
-
