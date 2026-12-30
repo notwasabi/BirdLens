@@ -127,7 +127,7 @@ class Setup {
   if(restore&&clean&&!leftovers){Console.WriteLine("已是原版。Restored.");return;}
   if(!restore&&!clean&&File.Exists(plugin)&&Hash(plugin)==Hash("BirdLens.dll")
      &&File.Exists(stamp)&&File.ReadAllText(stamp)==patched){
-   Console.WriteLine("已安装 BirdLens 0.8.1，文件校验正常，无需重复安装。Installed.");return;
+   Console.WriteLine("已安装 BirdLens 0.9.0，文件校验正常，无需重复安装。Installed.");return;
   }
   string root=Directory.GetParent(dir).Parent.FullName;
   string stage=Path.Combine(root,"BirdLens-Backups",DateTime.Now.ToString("yyyyMMdd-HHmmss")+"-"+Guid.NewGuid().ToString("N").Substring(0,8));
@@ -183,7 +183,7 @@ class Setup {
    }catch(Exception e){Console.Error.WriteLine("请检查备份目录 "+stage+" "+e.Message);}
   }
   if(restore)Console.WriteLine("已还原原版。Restored.");
-  else Console.WriteLine((clean?(leftovers?"已备份残留并重新安装。":"安装完成。"):"已升级或修复。")+" BirdLens 0.8.1 Installed. F8 自动拍照 / F9 模组设置");
+  else Console.WriteLine((clean?(leftovers?"已备份残留并重新安装。":"安装完成。"):"已升级或修复。")+" BirdLens 0.9.0 Installed. F8 自动拍照 / F9 模组设置");
  }
  [STAThread]
  static int Main(string[] args){
@@ -219,3 +219,4 @@ class Setup {
  return 0;
  }catch(Exception e){Console.Error.WriteLine("操作失败："+e.Message);return 1;}
  }}
+
